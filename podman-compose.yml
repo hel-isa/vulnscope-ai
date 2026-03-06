@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: docker.io/library/mongo:7
+    container_name: vulnscope-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: vulnscope_raw
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - vulnscope-net
+
+  postgres:
+    image: docker.io/library/postgres:16
+    container_name: vulnscope-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: vulnscope
+      POSTGRES_USER: vulnscope_user
+      POSTGRES_PASSWORD: change_me_now
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - vulnscope-net
+
+  api:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: vulnscope-api
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - postgres
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: dev
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+
+      MONGO_URI: mongodb://mongo:27017/vulnscope_raw
+
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: vulnscope
+      POSTGRES_USER: vulnscope_user
+      POSTGRES_PASSWORD: change_me_now
+
+      LOG_LEVEL: INFO
+    networks:
+      - vulnscope-net
+    command: >
+      uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  mongo_data:
+  postgres_data:
+
+networks:
+  vulnscope-net:
+    driver: bridge
